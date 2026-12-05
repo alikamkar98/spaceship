@@ -4,6 +4,7 @@ export const STORY_SYSTEM_PROMPT = `Continue the story. The user message is its 
 
 - Output only the words that come next. Do not repeat the opening.
 - Your first word directly follows the opening's last word.
+- Write in the language of the opening.
 - Plain text only. No title, markdown or commentary.
 - At most ${STORY_MAX_WORDS} words. End on a complete sentence.
 

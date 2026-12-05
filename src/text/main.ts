@@ -1,6 +1,7 @@
 import { layoutNextLine, prepareWithSegments, type PreparedTextWithSegments } from "@chenglou/pretext"
 import "@fontsource-variable/jetbrains-mono/wght.css"
 import { $ } from "../dom.ts"
+import { nextStoryLanguage, storyLanguageOf } from "../story/languages.ts"
 import { centeredAt, type Point } from "../point.ts"
 import { createAttentionKnobs } from "./attention-knobs.ts"
 import { caretAt, isAhead, pointAt, type Caret, type TextMetrics } from "./caret.ts"
@@ -14,7 +15,7 @@ import { layoutLines } from "./layout.ts"
 import { createLeftRail } from "./left-rail.ts"
 import { circleOf } from "./links.ts"
 import { liveAttention } from "./live-attention.ts"
-import { liveSource } from "./live-completion.ts"
+import { createLiveSource } from "./live-completion.ts"
 import { liveDimension } from "./live-dimension.ts"
 import { liveInfluence } from "./live-influence.ts"
 import { bindModeToggle } from "./live-mode.ts"
@@ -56,6 +57,7 @@ const handle = $<HTMLButtonElement>("#pointer")
 const statusElement = $("#status")
 const soundToggle = $<HTMLButtonElement>("#sound-toggle")
 const modeToggle = $<HTMLButtonElement>("#mode-toggle")
+const languageToggle = $<HTMLButtonElement>("#language-toggle")
 const extraLink = $<HTMLAnchorElement>("#extra-link")
 const railElement = $("#rail")
 const style = getComputedStyle(element)
@@ -65,7 +67,9 @@ const measure = document.createElement("canvas").getContext("2d")!
 measure.font = style.font
 
 const isLive = new URLSearchParams(location.search).get("live") === "true"
-const stream = createTextStream(isLive ? liveSource : simulatedSource, render)
+const language = storyLanguageOf(location.search)
+document.documentElement.lang = language.code
+const stream = createTextStream(isLive ? createLiveSource(language.openings) : simulatedSource, render)
 const rail = createLeftRail(railElement)
 const connections = createConnections({ source: isLive ? liveInfluence : simulatedInfluence, onChange: refreshRail })
 const relevance = createKeywordRelevance(isLive ? liveRelevance : simulatedRelevance, refreshRail)
@@ -120,6 +124,12 @@ let didHold = false
 let lastDrag: { point: Point; at: number } | undefined
 
 bindModeToggle(modeToggle, $<HTMLDialogElement>("#live-keys"), isLive)
+languageToggle.querySelector("b")!.textContent = language.code
+languageToggle.addEventListener("click", () => {
+  const url = new URL(location.href)
+  url.searchParams.set("lang", nextStoryLanguage(language).code)
+  location.assign(url)
+})
 startSound()
 showSoundToggle()
 soundToggle.addEventListener("click", () => {
@@ -348,6 +358,7 @@ function pointerTargets(): PointerTarget[] {
       },
     })),
     { rects: [modeToggle.getBoundingClientRect()], pad: TRAY_PAD_PX, isHotOnHover: true, wake: modeToggle },
+    { rects: [languageToggle.getBoundingClientRect()], pad: TRAY_PAD_PX, isHotOnHover: true, wake: languageToggle },
     { rects: [soundToggle.getBoundingClientRect()], pad: TRAY_PAD_PX, isHotOnHover: true, wake: soundToggle },
     { rects: [extraLink.getBoundingClientRect()], pad: TRAY_PAD_PX, isHotOnHover: true, wake: extraLink },
   ]

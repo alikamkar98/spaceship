@@ -1,5 +1,4 @@
 import { storedApiKey, streamCompletion } from "../llm/cerebras.ts"
-import { STORY_OPENINGS } from "../story/openings.ts"
 import { STORY_MAX_WORDS, STORY_REQUEST } from "../story/prompt.ts"
 import { strengthLevelOf, valueOf, type Control } from "./dimension.ts"
 import type { Steering, TextSource } from "./text-stream.ts"
@@ -11,6 +10,7 @@ const STEERED_SYSTEM_PROMPT = `Continue the story. The user message may list KEY
 - Key phrases lead what happens next: build the continuation on them, most of all on the [bracketed] words.
 - Controls set how the next passage reads. Each is a dimension given only by its name and its poles or options, so infer from the labels what to change in the events, focus or style. A scale gives a position between two poles: at an extreme, exaggerate that pole so a reader notices it within two sentences; midway, balance both. A choice names the option to follow. Each control ends with a strength in parentheses that sets how much it shapes the passage. Strong: it dominates every sentence. Moderate: a clear influence throughout. Slight: show it in one or two touches only, such as a single sentence or image, and otherwise write the passage as the story's own events, the key phrases and the stronger controls would have it; a slight control must never set the overall character of the passage. Strength is separate from the value and replaces the exaggeration rule: exaggerate a pole only at strong. Obey every control from the first sentence to the last, but never write a label itself as words of the story.
 - With both, key phrases are the content and controls are the manner: what happens next grows out of the key phrases, whose bracketed words appear in the first two sentences, written in the controlled manner.
+- Write in the language of the story so far, even when key phrases or controls are in another language.
 - Plain text only. No title, markdown or commentary.
 - Write 120 to 300 words, never more than ${STORY_MAX_WORDS}. End on a complete sentence.
 
@@ -31,12 +31,15 @@ const MAX_ECHO_WORDS = 6
 
 const STEERED_REQUEST = { ...STORY_REQUEST, system: STEERED_SYSTEM_PROMPT }
 
-export const liveSource: TextSource = { expand: expandToStoryStart, complete: completeStory }
+/** Opens the story with one of `openings`, so the model continues in their language. */
+export function createLiveSource(openings: string[]): TextSource {
+  return { expand: (text) => expandToStoryStart(text, openings), complete: completeStory }
+}
 
 /** Picks a random story opening that begins with the same words as `text`. */
-function expandToStoryStart(text: string) {
+function expandToStoryStart(text: string, openings: string[]) {
   const words = text.match(/\S+/g) ?? []
-  const candidates = STORY_OPENINGS.filter((start) => {
+  const candidates = openings.filter((start) => {
     const startWords = start.split(/\s+/)
     return startWords.length >= words.length && words.every((word, i) => word === startWords[i])
   })
